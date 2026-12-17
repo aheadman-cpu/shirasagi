@@ -169,11 +169,12 @@ body:has(.cue.night.live) #subtitle{top:6vh;bottom:auto}
 #story.clock:not([hidden]){display:block;background:black}
 #story.clock::before,#story.clock>:not(#jst),#jst{display:none}
 #story.clock #jst{display:block;width:100%;height:100%;object-fit:contain}
-#tactical{position:absolute;inset:0;width:100%;height:100%;background:#031f18}
-#mapSwitch{position:absolute;z-index:3;right:8px;top:52px;background:#021d16ed;border:1px solid #dab65e;color:#ffde8c;padding:4px 8px;font:bold 12px monospace;cursor:pointer}
-.tracking .schem,.tracking .cd,.tracking .netinfo{background:#00110de0;text-shadow:0 1px 3px black}
-.tracking .netinfo{color:#eec777}
-.interlude #mapSwitch{display:none}
+
+.net{container-type:size}
+#tactical{position:absolute;right:8px;bottom:8px;width:clamp(145px,27cqw,220px);height:min(32cqh,142px);border:1px solid #6dba84;box-shadow:0 0 0 3px #050906dc,0 0 12px #000;pointer-events:none;background:#020c09}
+.netinfo{right:calc(clamp(145px,27cqw,220px) + 18px);bottom:8px;background:#090501cc;padding:2px}
+@media(min-width:900px){.netinfo{right:8px;bottom:calc(min(32cqh,142px) + 14px)}.net .sndbox{max-width:calc(100% - clamp(145px,27cqw,220px) - 24px)}}
+@container (max-width:540px){#tactical{width:clamp(118px,35cqw,145px);height:clamp(65px,29cqh,97px)}.netinfo{left:6px;right:auto;text-align:left}}
 #relay{position:absolute;inset:0;overflow:hidden;container-type:size;background:linear-gradient(110deg,#ff8206,#ff5200 63%,#b43400);color:#24100b;z-index:5;pointer-events:none;perspective:85cqw;font-family:Arial,sans-serif}
 #relay::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 9cqw #3b0b00ab;background:repeating-linear-gradient(#260b0012 0 1px,transparent 1px 4px)}
 #relay .drum{overflow:hidden;border:1cqw double #431907;border-radius:2cqw;background:#ff7414;padding:1.1cqw;box-shadow:0 0 0 .4cqw #ffad45,inset 0 0 2cqw #7d1a00}
@@ -205,7 +206,7 @@ body:has(.cue.night.live) #subtitle{top:6vh;bottom:auto}
 </div></div>
 <div id="subtitle"></div><div class="wrap">
   <section class="p net" data-t="POWER NETWORK / 全国給電網">
-    <canvas id="gl"></canvas><canvas id="tactical" aria-label="作戦区域 戦況図"></canvas><button id="mapSwitch">戦況図</button>
+    <canvas id="gl"></canvas><canvas id="tactical" aria-label="作戦区域 戦況図"></canvas>
 <div id="story" hidden><small id="chapter"></small><strong id="phrase"></strong><canvas id="trace" width="900" height="90"></canvas><small id="sceneNote"></small></div>
     <div class="schem" id="schem">通常電力供給幹線系統図<small>Electric Power System</small></div>
     <div class="cd"><div class="lbl">WINDOW CLOSES IN</div><div class="t glow" id="cd">--:--.--</div></div>
@@ -598,21 +599,25 @@ const relay=(()=>{
 
 const tactical=(()=>{
  const view=$('tactical'),ctx=view.getContext('2d'),base=document.createElement('canvas'),b=base.getContext('2d');
- const key=$('mapSwitch'),panel=view.parentElement,quiet=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const quiet=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let seed=2317;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  base.width=1200;base.height=800;
  const im=b.createImageData(1200,800),field=new Float32Array(960000);
- for(let step=256;step>=4;step/=2){
+ for(let step=256;step>=64;step/=2){
    const cols=Math.ceil(1200/step)+1,values=Float32Array.from({length:cols*(Math.ceil(800/step)+1)},rand);
    for(let y=0,i=0;y<800;y++)for(let x=0;x<1200;x++,i++){
-     const k=Math.floor(y/step)*cols+Math.floor(x/step),u=x%step/step,v=y%step/step;
+     let k=Math.floor(y/step)*cols+Math.floor(x/step),u=x%step/step,v=y%step/step;
+     u=u*u*(3-2*u);v=v*v*(3-2*v);
      field[i]+=Math.pow(step,.68)*((1-v)*(values[k]*(1-u)+values[k+1]*u)+v*(values[k+cols]*(1-u)+values[k+cols+1]*u))
    }
  }
  for(let i=0;i<field.length;i++){
-   const h=field[i],edge=Math.floor(h/3)!==Math.floor(field[i-1]/3),s=45+55*(h-(field[i-1201]||h))+(edge?45:0);
-   im.data.set([s*.17,s+14,s*.58+9,255],i*4)
+   const h=field[i],level=Math.round(h/3.6);
+   const slope=Math.hypot(field[i+1]-h,field[i+1200]-h)||.01;
+   const dist=Math.abs(h-level*3.6)/slope;
+   const ink=Math.max(0,Math.min(1,(level%4?3:5)-dist));
+   im.data.set([2+12*ink,12+(level%4?132:213)*ink,9+85*ink,255],i*4)
  }
  b.putImageData(im,0,0);
  function line(g,p,q,color,w=1){
@@ -630,30 +635,19 @@ const tactical=(()=>{
      const bend=[(p[0]+q[0])/2+rand()*50-25,(p[1]+q[1])/2+rand()*60-30];
      line(b,p,bend,'#ffca6099',1.6);line(b,bend,q,'#ffca6099',1.6)
    }
-   b.save();b.translate(...p);b.rotate(rand()*2);
-   for(let i=0;i<75;i++){
-     const x=rand()*110-55,y=rand()*95-48;
-     b.fillStyle='#a1eaac52';b.fillRect(Math.round(x/8)*8,Math.round(y/6)*6,6,4)
-   }
-   b.restore()
  }
- let previous=0,cue=0,start=0,last=0,enabled=true;
- function show(v){
-   enabled=v;panel.classList.toggle('tracking',v);view.hidden=!v;
-   key.textContent=v?'3D 給電網':'戦況図'
- }
- key.onclick=()=>show(!enabled);show(true);
+ let previous=0,cue=0,start=0,last=0;
  const reports={0:'周辺警戒',3:'敵影捕捉',16:'迎撃準備',17:'第３対地システム作動',19:'第２砲台 被弾',20:'第７砲台 応戦',22:'敵影追跡',30:'第１射',32:'第１射 失敗',34:'高エネルギー反応',35:'敵砲撃・直撃警報',37:'再充填中',55:'敵接近',57:'本部直上に到達',60:'射撃準備',67:'高エネルギー反応',71:'第２射'};
  const red='#ff5341',amber='#ffdc80',mint='#72ffe1';
  function render(now){
    requestAnimationFrame(render);
-   if(!enabled||!$('story').hidden||now-last<40)return;
+   if(!$('story').hidden||now-last<40)return;
    last=now;
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    const d=Math.min(2,devicePixelRatio||1);
    if(view.width!==Math.round(w*d)||view.height!==Math.round(h*d)){view.width=Math.round(w*d);view.height=Math.round(h*d)}
    const g=ctx;g.setTransform(d,0,0,d,0,0);
-   g.drawImage(base,0,0,w,h);
+   g.imageSmoothingQuality="high";g.drawImage(base,0,0,w,h);
    const point=([x,y])=>[w*x/1200,h*y/800],t=(now-start)/1000;
    const mix=(a,b,r)=>a.map((v,i)=>v+(b[i]-v)*r);
    function ring(p,r,color){
@@ -667,8 +661,8 @@ const tactical=(()=>{
    }
    sites.slice(4).forEach((p,i)=>{
      const [x,y]=point(p),lit=cue>=12||cue>=4&&nodes[i]?.bank<=cue-4;
-     g.shadowBlur=lit?12:4;g.shadowColor='#ffb300';g.fillStyle=lit?'#fff1af':'#dea94f';
-     g.fillRect(x-3,y-3,6,6);g.strokeStyle='#ffca58';g.strokeRect(x-5,y-5,10,10)
+     g.shadowBlur=lit?3:0;g.shadowColor='#ffb300';g.fillStyle=lit?'#fff1af':'#dea94f';
+     g.fillRect(x-1,y-1,2,2)
    });g.shadowBlur=0;
    const lost=cue===71&&t>.65,hit=cue>=19;
    const approach=Math.min(1,(previous+(cue-previous)*Math.min(1,t/.9))/57);
@@ -677,7 +671,7 @@ const tactical=(()=>{
    const target=point(path);
    const pulse=quiet?0:now%1300/1300;
    function ray(a,b,color){
-     g.shadowColor=color;g.shadowBlur=12;line(g,a,b,color,5);line(g,a,b,'#fff9df',1.5);g.shadowBlur=0
+     g.shadowColor=color;g.shadowBlur=12;line(g,a,b,color,2);line(g,a,b,'#fff9df',1.5);g.shadowBlur=0
    }
    if(!lost){
      g.setLineDash([5,5]);line(g,target,point(hq),red,2);g.setLineDash([]);
@@ -686,20 +680,20 @@ const tactical=(()=>{
      if(cue===35)ray(target,point(gun),red);
      if(cue===30&&t<1)ray(point(gun),[target[0]+36,target[1]-44],mint);
      if(cue===71)ray(point(gun),target,mint);
-     ring(target,17+25*pulse,red);ring(target,16,red);
-     g.save();g.translate(...target);g.rotate(Math.PI/4);g.fillStyle=red;g.fillRect(-8,-8,16,16);g.restore();
-     tag([target[0],target[1]-28],'敵影',red)
+     ring(target,7+8*pulse,red);ring(target,6,red);
+     g.save();g.translate(...target);g.rotate(Math.PI/4);g.fillStyle=red;g.fillRect(-3,-3,6,6);g.restore();
+     tag([target[0],Math.max(7,target[1]-13)],'敵影',red,9)
    }
    for(const [p,name,color] of [[hq,'本部',mint],[gun,'二子山',amber],[second,hit?'第２ 被弾':'第２砲台',hit?red:amber],[seven,'第７砲台',amber]]){
-     const [x,y]=point(p);ring([x,y],9,color);
+     const [x,y]=point(p);ring([x,y],4,color);
      if(p===second&&hit){line(g,[x-6,y-6],[x+6,y+6],red,3);line(g,[x+6,y-6],[x-6,y+6],red,3)}
-     tag([x,y+20],name,color,w<420?10:12)
+     if(p===hq)tag([x,y+12],name,color,9)
    }
    const id=Object.keys(reports).filter(n=>n<=cue).pop();
-   tag([w*.5,h*.76],lost?'敵反応消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,w<420?13:16)
+   tag([w*.5,h-9],lost?'敵反応消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,w<145?9:11)
  }
  requestAnimationFrame(render);
- return {enter(i){previous=i?cue:0;cue=i;start=performance.now();if(i===0)show(true)}}
+ return {enter(i){previous=i?cue:0;cue=i;start=performance.now();}}
 })();
 
 const midnight=(()=>{
