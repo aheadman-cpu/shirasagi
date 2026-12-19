@@ -199,8 +199,28 @@ body:has(.cue.night.live) #subtitle{top:6vh;bottom:auto}
 #tactical.attack{cursor:zoom-out}
 #tactical:focus-visible{outline:2px solid #fff8bb}
 @media(max-width:899px){.sndbox.bottom{gap:3px;flex-wrap:wrap}.sndbox.bottom .snd{font-size:clamp(10px,2.65vw,13px);letter-spacing:0;flex:1 1 auto}}
+.noCaptions #log{display:none}
+.wrap{max-width:none}
+.banks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:17px 6px 4px}
+.bk{grid-column:1/-1;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.gauge{aspect-ratio:auto;min-width:0;height:46px}
+.gauge canvas{position:absolute;inset:0}
+.tot{gap:4px;margin:0;font-size:10px;white-space:nowrap}
+@media(min-width:900px){
+ .wrap{gap:7px;padding:7px;grid-template-columns:minmax(0,1fr) clamp(300px,29vw,440px);grid-template-rows:1fr auto;grid-template-areas:"net log" "banks ctrl"}
+ .noCaptions .wrap{grid-template-areas:"net net" "banks ctrl"}
+ .ctrl button{font-size:clamp(12px,1.1vw,16px);padding:4px 1px;letter-spacing:0}
+}
+@media(max-width:899px){
+ .noCaptions .wrap{grid-template-areas:"net" "banks" "ctrl" "snd";grid-template-rows:minmax(0,1fr) auto auto auto}
+ .gauge{height:42px}
+ .banks{gap:3px 6px;padding:16px 3px 3px}
+ .tot{font-size:clamp(8px,2.5vw,10px)}
+ .ctrl{padding:16px 3px 3px}
+ .ctrl button{padding:5px 0}
+}
 </style></head>
-<body>
+<body class="noCaptions">
 <canvas id="city" aria-hidden="true"></canvas>
 <div id="cue" class="cue"><small></small><b></b></div>
 <div class="boot" id="boot" role="button" aria-label="開始"><div class="in">
@@ -218,9 +238,9 @@ body:has(.cue.night.live) #subtitle{top:6vh;bottom:auto}
     <div class="schem" id="schem">通常電力供給幹線系統図<small>Electric Power System</small></div>
     <div class="cd"><div class="lbl">WINDOW CLOSES IN</div><div class="t glow" id="cd">--:--.--</div></div>
     <div class="netinfo">接続変電所 <b id="nodes">0 / 48</b><br>送電効率 <b id="eff">--.-%</b><br>射撃管制 <b id="fc">STANDBY</b></div>
-    <div class="sndbox"><button id="captions" class="snd" aria-label="字幕のオンオフ">字幕 ON</button><button class="snd" id="snd" aria-label="効果音のオンオフ">🔊 効果音 ON</button><button class="snd" id="vce" aria-label="交信音声のオンオフ">🗣 交信音声 ON</button><button class="snd" id="bgm" aria-label="BGMのオンオフ">🎵 BGM ON</button></div>
+    <div class="sndbox"><button id="captions" class="snd" aria-label="字幕のオンオフ">字幕 OFF</button><button class="snd" id="snd" aria-label="効果音のオンオフ">🔊 効果音 ON</button><button class="snd" id="vce" aria-label="交信音声のオンオフ">🗣 交信音声 ON</button><button class="snd" id="bgm" aria-label="BGMのオンオフ">🎵 BGM ON</button></div>
   </section>
-  <section class="p banks" data-t="CAPACITOR BANKS / 蓄電群 電圧">
+  <section class="p banks" data-t="蓄電群 電圧　/　kV">
     <div class="bk" id="bk"></div>
     <div class="tot"><span>総蓄電量</span><div class="bar"><i id="pwb"></i></div><span id="pw" class="glow">0.0/48.0GJ</span></div>
     <div class="tot"><span>SMES</span><div class="bar"><i id="smb"></i></div><span id="sm" class="glow" style="color:#ffe3b0;text-shadow:0 0 6px #ff9d1f">0.0/48.0GJ</span></div>
@@ -261,25 +281,17 @@ function drawGauge(b,i,now){
   const g=b.ctx;g.clearRect(0,0,W,H);
   b.shown+=(b.v-b.shown)*0.12;const jit=b.v>0&&b.v<100?(Math.random()-.5)*1.2:0;
   const frac=Math.max(0,Math.min(1,(b.shown+jit)/100));
-  const cx=W/2,cy=H*0.55,R=Math.min(W*0.42,H*0.5);
-  const A0=Math.PI*0.8,A1=Math.PI*2.2,span=A1-A0;
-  const G='#3dff88',GD='#145a2c',FAULT=b.fault&&Math.sin(now/60)>0;
-  g.lineCap='butt';
-  g.lineWidth=R*0.09;g.strokeStyle=GD;g.beginPath();g.arc(cx,cy,R,A0,A1);g.stroke();
-  g.strokeStyle='#7a1a1a';g.beginPath();g.arc(cx,cy,R,A0+span*0.88,A1);g.stroke();
-  g.shadowColor=G;g.shadowBlur=R*0.25;g.strokeStyle=b.fault?'#ff3b3b':G;g.beginPath();g.arc(cx,cy,R,A0,A0+span*frac);g.stroke();g.shadowBlur=0;
-  for(let k=0;k<=20;k++){const a=A0+span*k/20,big=k%5===0;const r1=R*0.78,r2=R*(big?0.6:0.7);
-    g.strokeStyle=k>=18?'#ff5a5a':'#7dffb0';g.lineWidth=big?R*0.035:R*0.018;g.beginPath();g.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);g.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);g.stroke();}
-  const na=A0+span*frac;g.shadowColor='#ff6a3d';g.shadowBlur=R*0.15;g.strokeStyle='#ff6a3d';g.lineWidth=R*0.05;
-  g.beginPath();g.moveTo(cx-Math.cos(na)*R*0.12,cy-Math.sin(na)*R*0.12);g.lineTo(cx+Math.cos(na)*R*0.92,cy+Math.sin(na)*R*0.92);g.stroke();g.shadowBlur=0;
-  g.fillStyle='#0a3a1a';g.strokeStyle=G;g.lineWidth=R*0.03;g.beginPath();g.arc(cx,cy,R*0.1,0,7);g.fill();g.stroke();
-  const kv=(frac*MAXKV).toFixed(0);
-  g.font=`${R*0.42}px "Share Tech Mono",monospace`;g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle=FAULT?'#ff5a5a':'#d6ffe6';g.shadowColor=FAULT?'#ff3b3b':G;g.shadowBlur=R*0.2;g.fillText(kv,cx,cy+R*0.4);g.shadowBlur=0;
-  g.font=`${R*0.2}px "Share Tech Mono",monospace`;g.fillStyle='#7dffb0';g.fillText('kV',cx,cy+R*0.74);
-  g.textAlign='left';g.textBaseline='top';g.font=`700 ${R*0.22}px "Share Tech Mono",monospace`;g.fillStyle=b.fault?'#ff5a5a':'#9fffc4';g.fillText('C-'+(i+1),W*0.04,H*0.04);
-  if(b.fault){g.textAlign='right';g.fillStyle='#ff5a5a';g.fillText('TRIP',W*0.96,H*0.04);}
-  else if(b.v>=100){g.textAlign='right';g.fillStyle='#d6ffe6';g.fillText('FULL',W*0.96,H*0.04);}
+  const color=b.fault?'#ff6358':'#58ffa0';
+  g.textAlign='center';g.textBaseline='middle';
+  g.font='bold '+Math.round(10*dpr)+'px monospace';g.fillStyle=color;
+  g.fillText(b.fault?'TRIP':'C-'+(i+1),W/2,H*.19,W*.92);
+  g.font='bold '+Math.round(15*dpr)+'px monospace';g.fillStyle=b.fault?color:'#e0ffeb';
+  g.fillText(Math.round(frac*MAXKV),W/2,H*.55,W*.92);
+  const unit=W*.88/10;
+  for(let j=0;j<10;j++){
+    g.fillStyle=frac*10>j?color:'#16442c';
+    g.fillRect(W*.06+j*unit,H*.81,unit*.8,H*.12)
+  }
 }
 
 /* ============ 3D SCENE ============ */
@@ -1029,8 +1041,8 @@ const VOICE=(()=>{
    button.setAttribute('aria-pressed',String(on));
    button.textContent=on?'字幕 ON':'字幕 OFF'
  }
- let visible=true;
- try{visible=localStorage.getItem('shirasagi-captions')!=='off'}catch{}
+ let visible=false;
+ try{visible=localStorage.getItem('shirasagi-captions')==='on'}catch{}
  setCaptions(visible);
  button.onclick=()=>{
    visible=!visible;setCaptions(visible);
