@@ -399,20 +399,6 @@ const ring1=new THREE.Mesh(new THREE.TorusGeometry(2.6,.06,6,64),ringMat);ring1.
 const ring2=new THREE.Mesh(new THREE.TorusGeometry(2.0,.05,6,64),ringMat.clone());ring2.rotation.x=Math.PI/2;ring2.position.y=3.4;core.add(ring2);
 const coreGlow=glow(6,AMB,.4);coreGlow.position.y=2;core.add(coreGlow);
 const coreTag=tag('霧雨局','Shirasagi Positron Core',1.6,0);coreTag.position.copy(CORE_POS).add(V(1.4,3.4,1.2));add(coreTag);
-const MUZZLE=CORE_POS.clone().add(V(0,2.6,0));
-
-/* ---- 目標と射線 ---- */
-const TGT=CORE_POS.clone().add(V(4,19,-24));
-const target=new THREE.Group();target.position.copy(TGT);add(target);
-const tgtMesh=new THREE.Mesh(new THREE.OctahedronGeometry(1.3),new THREE.MeshBasicMaterial({color:0x6fb6ff,wireframe:true,transparent:true,opacity:.8}));target.add(tgtMesh);
-const tgtGlow=glow(4,0x6fb6ff,.35);target.add(tgtGlow);
-const tgtTag=tag('目標 X-07','Target / Orbit Altitude',1.6,0);tgtTag.position.set(1.8,0,0);target.add(tgtTag);
-function beamMesh(r,color){return add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,16,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,blending:ADD,depthWrite:false,side:THREE.DoubleSide})));}
-const UP=V(0,1,0);
-function aim(m,a,b){const d=b.clone().sub(a),L=d.length();m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(UP,d.normalize());m.scale.set(1,L,1);}
-const ourIn=beamMesh(.32,0xfff4dc),ourOut=beamMesh(1,AMB),enIn=beamMesh(.3,0xffd0d0),enOut=beamMesh(.9,0xff3030);
-const blastG=glow(1,0xffe0a0,0);add(blastG);const tgtBlast=glow(1,0xfff0d0,0);tgtBlast.position.copy(TGT);add(tgtBlast);
-
 /* ---- 電力管区：変電所・配線・蓄電シリンダー ---- */
 const CYL_Y=9,CYL_H=3.4,RING=6.5,SM_Y=CYL_Y+CYL_H+2.2,SM_H=5,SM_R=2.2;
 // 蓄電シリンダーは中心の周りに輪状配置（管区の方角順）
@@ -611,7 +597,7 @@ function sndLabel(){const v=SFX.isOn();$('snd').textContent=v?'🔊 効果音 ON
 $('snd').onclick=()=>{SFX.unlock();SFX.toggle();sndLabel();};sndLabel();
 
 // Dialogue-driven interludes. All offsets are measured on the recorded track.
-// Fictional relief map. Cache terrain and power lines separately from live tracks.
+// Fictional relief map. Cache terrain separately from live tracks.
 // Dedicated orbit for the second-stage substation bus.
 const connectionView=(()=>{
  const bus=new THREE.Group(),feeders=[],first=[],reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -791,16 +777,13 @@ const tactical=(()=>{
  for(let i=0;i<1200;i+=60){
    line(b,[i,0],[i,800],'#adffd32e');line(b,[0,i],[1200,i],'#adffd32e')
  }
- const hq=[600,415],gun=[365,460],second=[765,350],seven=[485,305],sites=[hq,gun,second,seven];
+ const hq=[600,415],gun=[365,460],second=[765,350],seven=[485,305],sites=[
+   [second,205,'第２砲台'],[seven,425,'第７砲台'],[gun,550,'二子山'],
+   [[125,164],205],[[365,110],175],[[635,78],152],[[1030,395],168],
+   [[138,575],190],[[410,690],160],[[695,665],172],[[983,606],210],[[1085,94],130]
+ ];
  const lake=new Path2D('M475 505 Q510 480 505 527 T547 568 L527 646 Q477 620 495 576 T475 505Z');
  b.fillStyle='#023242';b.fill(lake);b.strokeStyle='#52d8b4';b.stroke(lake);
- for(let i=0;i<48;i++)sites.push([45+i%8*150+rand()*86,40+Math.floor(i/8)*130+rand()*65]);
- for(const p of sites){
-   for(const q of sites)if(q[0]>p[0]&&Math.hypot(p[0]-q[0],p[1]-q[1])<208){
-     const bend=[(p[0]+q[0])/2+rand()*50-25,(p[1]+q[1])/2+rand()*60-30];
-     line(b,p,bend,'#ffc348cb',1.6);line(b,bend,q,'#ffc348cb',1.6)
-   }
- }
  const mini=document.createElement('canvas');mini.width=360;mini.height=240;
  const miniCtx=mini.getContext('2d');miniCtx.imageSmoothingQuality='high';miniCtx.drawImage(base,0,0,360,240);
  let previous=0,cue=0,start=0,last=0;
@@ -811,7 +794,7 @@ const tactical=(()=>{
    if(!$('story').hidden||now-last<40)return;
    last=now;
    const age=(now-start)/1000;
-   const incoming=state!=='fail'&&(cue===18&&age>.58||cue===19&&age<1.35||cue===30||cue===34||cue===35&&age<2.14||cue===60&&age>5.4||cue===67);
+   const incoming=state!=='fail'&&(cue>=17&&cue<=19||cue===20&&age<2||cue===30||cue===32&&age<1.1||cue===71&&age<1.65||cue===34||cue===35&&age<2.14||cue===60&&age>5.4||cue===67);
    if(!incoming)dismissed=false;
    auto=incoming;
    const attack=manual||(auto&&!dismissed);
@@ -832,52 +815,74 @@ const tactical=(()=>{
      g.fillStyle='#00130fef';g.fillRect(x-l/2,p[1]-size*.75,l,size*1.5);
      g.fillStyle=color;g.fillText(label,x,p[1])
    }
-   sites.slice(4).forEach((p,i)=>{
-     const [x,y]=point(p),lit=cue>=12||cue>=4&&nodes[i]?.bank<=cue-4;
-     g.shadowBlur=lit?3:0;g.shadowColor='#ffb300';g.fillStyle=lit?'#fff1af':'#dea94f';
-     if(!attack){g.fillRect(x-1.25,y-1.25,2.5,2.5);return}
-     const r=Math.max(4,Math.min(w/87,10));
-     g.save();g.translate(x,y);g.shadowBlur=10;g.fillStyle='#eea51eda';g.fillRect(-r,-r,r*2,r*2);
-     g.strokeStyle='#fff6af';g.lineWidth=1.4;
-     if(i%3===0)g.strokeRect(-r*.62,-r*.46,r*1.24,r*.85);
-     else if(i%3===1){ring([0,0],r*.5,'#fff6af');line(g,[0,-r],[0,r],'#ffffd5',1.3)}
-     else {line(g,[-r*.6,r*.3],[0,-r*.6],'#fffbd0',1.6);line(g,[0,-r*.6],[r*.6,r*.3],'#fffbd0',1.6)}
-     line(g,[-r*.6,r*.68],[r*.6,r*.68],'#fff7bc',1.4);g.restore()
-   });g.shadowBlur=0;
-   const lost=cue===71&&t>.65,hit=cue>=19;
+   const lost=cue===71&&t>=.65;
    const approach=Math.min(1,(previous+(cue-previous)*Math.min(1,t/.9))/57);
    const path=mix([997,242],hq,approach);
    path[1]-=116*Math.sin(approach*Math.PI);
-   const target=point(path);
-   const pulse=quiet?0:now%1300/1300;
-   function ray(a,b,color){
-     g.shadowColor=color;g.shadowBlur=12;line(g,a,b,color,2);line(g,a,b,'#fff9df',1.5);g.shadowBlur=0
+   const target=point(path),pulse=quiet?0:now%1300/1300;
+   const yellow='#ffdf30',danger='#ff4139';
+   const alive=sites.filter(([p])=>!(p===second&&(cue>19||cue===19&&t>=.35))&&!(p===seven&&(cue>35||cue===35&&t>=1.1)));
+   const within=(p,r)=>Math.hypot(path[0]-p[0],path[1]-p[1])<=r;
+   if(!lost){
+     g.save();g.scale(w/1200,h/800);
+     for(const [p,r] of alive){
+       const bearing=Math.atan2(path[1]-p[1],path[0]-p[0]);
+       const color=within(p,r)?danger:yellow,spread=r>350?.145:.28;
+       g.beginPath();g.moveTo(...p);g.arc(...p,r,bearing-spread,bearing+spread);g.closePath();
+       g.fillStyle=color+'32';g.fill();g.lineWidth=(attack?1.5:1)*1200/w;
+       g.strokeStyle=color+'cb';g.stroke()
+     }
+     g.restore()
+   }
+   function ray(a,b,color,f=1){
+     const end=mix(a,b,Math.min(1,f));
+     g.shadowColor=color;g.shadowBlur=12;line(g,a,end,color,attack?5:2);line(g,a,end,'#fff9df',attack?1.6:.7);g.shadowBlur=0
+   }
+   function burst(p,age){
+     if(age<0||age>.82)return;
+     g.save();g.globalAlpha=1-age/.82;
+     ring(p,(attack?48:12)*age+4,'#fff4ba');
+     for(let k=0;k<14;k++){
+       const theta=k*2.4,len=(4+age*(22+k*4))*(attack?1:.36);
+       const at=r=>[p[0]+Math.cos(theta)*r,p[1]+Math.sin(theta)*r];
+       line(g,at(len*.6),at(len),k%2?red:yellow,2)
+     }
+     g.restore()
    }
    if(!lost){
-     g.setLineDash([5,5]);line(g,target,point(hq),red,2);g.setLineDash([]);
-     if(cue>=17&&cue<19||cue===20&&t<2)ray(point(seven),target,amber);
-     if(cue===19&&t<1.3||cue===18&&t>1)ray(target,point(second),red);
-     if(cue===35)ray(target,point(gun),red);
-     if(cue===30&&t<1){
+     if(cue===17&&within(second,205))ray(point(second),target,yellow,t*3);
+     if(cue===18&&t>1||cue===19&&t<.35)ray(target,point(second),danger,cue===18?(t-1)*3:1);
+     if(cue===20&&t<2&&within(seven,425))ray(point(seven),target,yellow,t*3);
+     if(cue===30){
        const crossing=mix(point(gun),target,.65);
-       ray(point(gun),crossing,mint);ray(target,crossing,red);ring(crossing,12+15*pulse,amber)
+       ray(point(gun),crossing,mint,t*3);ray(target,crossing,danger,t*3);burst(crossing,t-.33)
      }
-     if(cue===67||cue===60&&t>5.4)ray(target,point(gun),red);
-     if(cue===71)ray(point(gun),target,mint);
+     if(cue===35)ray(target,point(t<1.1?seven:gun),danger,t<1.1?t*2:(t-1.1)*3);
+     if(cue===67||cue===60&&t>5.4)ray(target,point(gun),danger);
+     if(cue===71)ray(point(gun),target,mint,t/.65);
+   }
+   if(cue===19)burst(point(second),t-.35);
+   if(cue===35)burst(point(seven),t-1.1);
+   if(lost)burst(target,t-.65);
+   for(const [p,r,name] of alive){
+     const [x,y]=point(p),color=!lost&&within(p,r)?danger:yellow;
+     g.fillStyle=color;g.shadowColor=color;g.shadowBlur=8;
+     g.beginPath();g.arc(x,y,attack?5:2.2,0,2*Math.PI);g.fill();g.shadowBlur=0;
+     if(attack&&name)tag([x,y+18],name,color,w>440?14:10)
+   }
+   const [hx,hy]=point(hq);
+   g.strokeStyle=mint;g.strokeRect(hx-5,hy-5,10,10);tag([hx,hy+16],'本部',mint,attack?12:9);
+   if(!lost){
      ring(target,(attack?12:7)+10*pulse,red);ring(target,attack?10:6,red);
-     g.save();g.translate(...target);g.rotate(Math.PI/4);g.fillStyle=red;g.fillRect(-3,-3,6,6);g.restore();
+     g.save();g.translate(...target);g.rotate(Math.PI/4);g.fillStyle=red;g.fillRect(-4,-4,8,8);g.restore();
      tag([target[0],Math.max(10,target[1]-(attack?24:13))],'敵影',red,attack?14:9)
    }
-   for(const [p,name,color] of [[hq,'本部',mint],[gun,'二子山',amber],[second,hit?'第２ 被弾':'第２砲台',hit?red:amber],[seven,'第７砲台',amber]]){
-     const [x,y]=point(p);ring([x,y],4,color);
-     if(p===second&&hit){line(g,[x-6,y-6],[x+6,y+6],red,3);line(g,[x+6,y-6],[x-6,y+6],red,3)}
-     if(attack&&w>245)tag([x,y+18],name,color,w>440?14:11);else if(p===hq)tag([x,y+12],name,color,9)
-   }
+   if(attack&&!lost){tag([48,15],'黄  射程外',yellow,11);tag([136,15],'赤  射程内',danger,11)}
    const id=Object.keys(reports).filter(n=>n<=cue).pop();
-   tag([w*.5,h-(attack?19:9)],lost?'敵反応消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,attack&&w>245?16:w<145?9:11)
+   tag([w*.5,h-(attack?19:9)],lost?'敵反応消失':cue===35&&t>=1.1?'第７砲台 消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,attack&&w>245?16:w<145?9:11)
  }
  requestAnimationFrame(render);
- return {enter(i){if(i===0||i===71){auto=dismissed=false;enlarge(manual)}previous=i?cue:0;cue=i;start=performance.now();}}
+ return {enter(i){if(i===0){auto=dismissed=false;enlarge(manual)}previous=i?cue:0;cue=i;start=performance.now();}}
 })();
 
 const midnight=(()=>{
@@ -957,7 +962,7 @@ const drama=(()=>{
    if(i===22){title('第四次接続','04  /  全系統');SFX.stage()}
    if(i===26)title('第五次接続','05  /  最終接続');
    if(i===29||i===71)BGM.setLevel(3);
-   if(i===35){setAlert(true);if(motion)shake=.8}
+   if(i===35)setAlert(true)
    if(i===38)title('再充填','RECOVERY');
    if(i===55)title('再接続','RECONNECT');
    if(i===57)SFX.alarm();
@@ -1166,7 +1171,7 @@ $('bgm').onclick=()=>{SFX.unlock();BGM.toggle();bgmLabel();};bgmLabel();
 const SCHEM=[['通常電力供給幹線系統図','Electric Power System'],['第1次電力伝送接続図','Stage 1 - Electrical Power Transfer Schematic'],['第2次電力伝送接続図','Stage 2 - Electrical Power Transfer Schematic'],['第五次接続','05 / FINAL'],['射撃管制 / 照準系統図','Fire Control - Targeting'],['第2射 緊急再充電系統図','Emergency Recharge Schematic']];
 function setSchem(i){$('schem').innerHTML=`${SCHEM[i][0]}<small>${SCHEM[i][1]}</small>`;}
 let state='idle',t0=0,windowSec=360,lockQ=0,atm=1.8,charging=false,transferring=false,smesV=0,hit=false,shake=0,corePulse=0,RUN=0;
-let shotT=0,shotMiss=false;
+
 const lookCur=V(0,7,0),lookGoal=V(0,7,0);
 const B=[0,1,2].map(i=>$('b'+i));
 const LBL=B.map(b=>b.innerHTML);
@@ -1186,11 +1191,11 @@ function flashScreen(){$('fl').classList.remove('go');void $('fl').offsetWidth;$
 function setSmTris(st){smTris.forEach(t=>t.material.color.setHex(triCol(st)));}
 function reset(){
   VOICE.clear();
-  state='idle';hit=false;lockQ=0;setAlert(false);$('cd').classList.remove('warn');BGM.setLevel(-1);atm=1.8;charging=false;transferring=false;smesV=0;shotT=0;
+  state='idle';hit=false;lockQ=0;setAlert(false);$('cd').classList.remove('warn');BGM.setLevel(-1);atm=1.8;charging=false;transferring=false;smesV=0;
   banks.forEach(b=>{b.v=0;b.fault=false;b.el.className='gauge'});
   nodes.forEach(n=>setNode(n,'off'));bank3.forEach((b,i)=>{b.full=false;setHub(i,'off');setLine(b.toCore,'off');});
   setSmTris('off');setLine(smLine,'off');
-  target.visible=true;tgtBlast.material.opacity=0;blastG.material.opacity=0;
+
   B.forEach((b,i)=>b.innerHTML=LBL[i]);btn(0,'ready');btn(1,'');btn(2,'');setSchem(0);fc('STANDBY');
 }
 async function chargeAll(ok,T0,dT){
@@ -1212,7 +1217,7 @@ function staggerRates(T0,dT,last=-1){
 }
 
 function fireBeam(miss){
-  state='fire';shotT=1;shotMiss=miss;BGM.hit();shake=1.2;flashScreen();lines.forEach(l=>l.flash=1.5);
+  state='fire';BGM.hit();
   setTimeout(()=>{smesV=0;banks.forEach(b=>b.v=0);bank3.forEach(K=>setLine(K.toCore,'off'));setLine(smLine,'off');setSmTris('off');},400);
 }
 B[0].onclick=async()=>{
@@ -1235,7 +1240,7 @@ B[1].onclick=async()=>{
  staggerRates(21,3.4);charging=true;
  if(!await VOICE.play(1,i=>{
    if(i===12)setSchem(2);
-   if(i===19){shake=.4;SFX.alarm();setAlert(true)}
+   if(i===19){SFX.alarm();setAlert(true)}
    if(i===20)setAlert(false)
  }))return;
  charging=false;banks.forEach(b=>b.v=100);corePulse=1;
@@ -1252,7 +1257,7 @@ B[2].onclick=async()=>{
     case 29:btn(2,'done');state='lock';setSchem(4);fc('LOCK');setAlert(true);break;
     case 30:fc('第1射');fireBeam(true);break;
     case 32:setTimeout(()=>{if(ok())overlay('信号消失<small>CONTACT LOST</small>',true,1800)},1400);break;
-    case 35:SFX.alarm();shake=.4;break;
+    case 35:SFX.alarm();break;
     case 37:state='recharge';setSchem(5);setAlert(false);fc('再充電');BGM.setLevel(2);chargeAll(ok,2,.7);break;
     
     case 55:setSchem(3);transfer(ok);BGM.setLevel(3);break;
@@ -1269,7 +1274,7 @@ B[2].onclick=async()=>{
 };
 /* ============ LOOP ============ */
 let last=performance.now();const tmp=new THREE.Color();
-const aimEnd=V(0,0,0),enEnd=V(0,0,0),MISS_OFF=V(-10,5,-4),EN_OFF=V(5.5,-2.6,3.5);
+
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(!drag){rotVel+=(AUTO_SPIN-rotVel)*Math.min(1,dt*1.2);world.rotation.y+=rotVel*dt;}
@@ -1277,11 +1282,11 @@ function loop(now){
   const port=cam.aspect<1,az=Math.PI/2-.22,E=(port?.53:.47)+.31*connectionView.zoom;
   const vf=cam.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect),dist=Math.min(70,Math.max(30,24/Math.sin(hf),16/Math.sin(vf)));
   cam.position.set(Math.cos(az)*Math.cos(E)*dist+sx,Math.sin(E)*dist+sy,Math.sin(az)*Math.cos(E)*dist);
-  if(state==='fire'||state==='lock')lookGoal.copy(world.localToWorld(V(CORE_POS.x,10,CORE_POS.z-8)));else lookGoal.set(0,(port?9:7.5)-3.4*connectionView.zoom,0);
+  lookGoal.set(0,(port?9:7.5)-3.4*connectionView.zoom,0);
   lookCur.lerp(lookGoal,dt*1.5);cam.lookAt(lookCur);
   dome.rotation.y+=dt*0.01;
   ring1.rotation.z+=dt*(charging?2:.3);ring2.rotation.z-=dt*(charging?3:.4);
-  tgtMesh.rotation.y+=dt*.6;tgtGlow.material.opacity=.3+Math.sin(now/200)*.1;
+
 
   if(charging)banks.forEach(b=>{if(!b.fault&&b.v<100)b.v=Math.min(100,b.v+b.rate*60*dt*(0.8+Math.random()*0.4));});
   if(transferring){let any=false;banks.forEach(b=>{if(b.v>0){const dv=Math.min(b.v,.32*60*dt*(0.8+Math.random()*.4));b.v-=dv;smesV+=dv/N;any=true;}});
@@ -1311,23 +1316,6 @@ function loop(now){
   coreMat.color.setHex(frac>.99?0xffd27a:AMB);
   const on=nodes.filter(n=>n.on).length;
   [on/NN,tot/100/N,smesV/100].forEach((v,i)=>B[i].style.setProperty('--pg',B[i].classList.contains('busy')?v.toFixed(3):0));$('nodes').textContent=on+' / '+NN;$('eff').textContent=on?(92+frac*6.4+Math.random()*.3).toFixed(1)+'%':'--.-%';
-
-  // 射線：第1射は敵の同時射撃と干渉して逸れる、第2射は命中
-  if(shotT>0){
-    shotT=Math.max(0,shotT-dt*0.45);const o=Math.min(1,shotT*1.6),k=Math.min(1,(1-shotT)*5);
-    const tw=Math.sin(now/40)*.4*k;
-    aimEnd.copy(TGT);if(shotMiss)aimEnd.addScaledVector(MISS_OFF,k).add(V(tw,0,-tw));
-    aim(ourIn,MUZZLE,aimEnd);aim(ourOut,MUZZLE,aimEnd);
-    ourIn.material.opacity=o;ourOut.material.opacity=o*.45;ourIn.scale.x=ourIn.scale.z=1+Math.random()*.3;
-    if(shotMiss){
-      enEnd.copy(MUZZLE).addScaledVector(EN_OFF,k).add(V(-tw,0,tw));aim(enIn,TGT,enEnd);aim(enOut,TGT,enEnd);
-      enIn.material.opacity=o;enOut.material.opacity=o*.5;
-      blastG.position.copy(CORE_POS).add(V(EN_OFF.x,0.5,EN_OFF.z));blastG.material.opacity=o*.9;blastG.scale.setScalar(4+k*6);
-    }else{
-      tgtBlast.material.opacity=o;tgtBlast.scale.setScalar(3+(1-shotT)*16);if(shotT<.85)target.visible=false;
-    }
-    if(shotT===0){[ourIn,ourOut,enIn,enOut].forEach(m=>m.material.opacity=0);blastG.material.opacity=0;tgtBlast.material.opacity=0;}
-  }
 
   if(state!=='idle'){
     const left=Math.max(0,windowSec-(now-t0)/1000);
