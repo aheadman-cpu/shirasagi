@@ -777,24 +777,48 @@ const tactical=(()=>{
  for(let i=0;i<1200;i+=60){
    line(b,[i,0],[i,800],'#adffd32e');line(b,[0,i],[1200,i],'#adffd32e')
  }
- const hq=[600,415],gun=[365,460],second=[765,350],seven=[485,305],sites=[
-   [second,'第２砲台',19,0],[seven,'第７砲台',35,.5],[gun,'二子山'],
-   [[125,164]],[[365,110]],[[635,78]],[[1030,395]],
-   [[138,575]],[[410,690]],[[695,665]],[[983,606]],[[1085,94]]
+ const hq=[600,415],gun=[365,460];
+ // North first, clockwise. Keep IDs fixed when a site disappears.
+ const sites=[[635,78],[1085,94],[765,350],[1030,395],[983,606],[695,665],
+   [410,690],[138,575],gun,[125,164],[485,305],[365,110]];
+ const label=n=>'第'+n;
+ // Seconds from the start of the third-system announcement.
+ const volleys=[
+   {n:3,fire:.45,returnAt:6.05},
+   {n:2,fire:2.62,returnAt:5.15},
+   {n:1,fire:4.72,returnAt:6.82},
+   {n:4,fire:6.18,returnAt:7.66},
+   {n:7,fire:9.12,returnAt:10.35}
  ];
+ const offsets={17:0,18:2.52,19:5.55,20:7.22};
+ function defense(cue,t){
+   const time=offsets[cue]!==undefined?offsets[cue]+t:cue<17?-1:Infinity;
+   return sites.map((p,i)=>{
+     const n=i+1,seq=volleys.find(v=>v.n===n);
+     let mode='ready',progress=0;
+     if(seq){
+       const dt=time-seq.returnAt;
+       if(dt>=1)mode='gone';
+       else if(dt>=.4)mode='hit';
+       else if(dt>=0){mode='return';progress=dt/.4}
+       else if(time>=seq.fire&&time<seq.fire+1.22){mode='fire';progress=(time-seq.fire)/.32}
+     }
+     return {p,n,mode,progress}
+   }).filter(site=>site.mode!=='gone')
+ }
  const lake=new Path2D('M475 505 Q510 480 505 527 T547 568 L527 646 Q477 620 495 576 T475 505Z');
  b.fillStyle='#023242';b.fill(lake);b.strokeStyle='#52d8b4';b.stroke(lake);
  const mini=document.createElement('canvas');mini.width=360;mini.height=240;
  const miniCtx=mini.getContext('2d');miniCtx.imageSmoothingQuality='high';miniCtx.drawImage(base,0,0,360,240);
  let previous=0,cue=0,start=0,last=0;
- const reports={0:'周辺警戒',3:'敵影捕捉',16:'迎撃準備',17:'第３対地システム作動',19:'第２砲台 被弾',20:'第７砲台 応戦',22:'敵影追跡',30:'第１射',32:'第１射 失敗',34:'高エネルギー反応',35:'敵砲撃・直撃警報',37:'再充填中',55:'敵接近',57:'本部直上に到達',60:'射撃準備',67:'高エネルギー反応',71:'第２射'};
+ const reports={0:'周辺警戒',3:'敵影捕捉',16:'迎撃準備',17:'第３対地システム作動',19:'第２砲台 被弾',20:'周辺砲台 応戦',21:'敵影追跡',22:'敵影追跡',30:'第１射',32:'第１射 失敗',34:'高エネルギー反応',35:'敵砲撃・直撃警報',37:'再充填中',55:'敵接近',57:'本部直上に到達',60:'射撃準備',67:'高エネルギー反応',71:'第２射'};
  const red='#ff5341',amber='#ffdc80',mint='#72ffe1';
  function render(now){
    requestAnimationFrame(render);
    if(!$('story').hidden||now-last<40)return;
    last=now;
    const age=(now-start)/1000;
-   const incoming=state!=='fail'&&(cue>=17&&cue<=19||cue===20&&age<2||cue===30||cue===32&&age<1.1||cue===71&&age<1.65||cue===34||cue===35&&age<2.14||cue===60&&age>5.4||cue===67);
+   const incoming=state!=='fail'&&(cue>=17&&cue<=19||cue===20&&age<4.2||cue===30||cue===32&&age<1.1||cue===71&&age<1.65||cue===34||cue===35&&age<2.14||cue===60&&age>5.4||cue===67);
    if(!incoming)dismissed=false;
    auto=incoming;
    const attack=manual||(auto&&!dismissed);
@@ -823,12 +847,11 @@ const tactical=(()=>{
    const yellow='#ffdf30',danger='#ff4139';
    // Keep each sector just beyond the tracked target. The marker and
    // its sector share a single damage state and disappear together.
-   const alive=[];
-   for(const [p,name,hitCue=Infinity,delay=0] of sites){
-     if(cue>hitCue||cue===hitCue&&t>=delay+.6)continue;
-     const damaged=cue===hitCue&&t>=delay;
-     const distance=Math.hypot(path[0]-p[0],path[1]-p[1]);
-     alive.push({p,name,r:distance+Math.max(26,distance*.055),color:damaged?danger:yellow})
+   const alive=defense(cue,t);
+   for(const site of alive){
+     const distance=Math.hypot(path[0]-site.p[0],path[1]-site.p[1]);
+     site.r=distance+Math.max(26,distance*.055);
+     site.color=site.mode==='hit'?danger:yellow
    }
    if(!lost){
      g.save();g.scale(w/1200,h/800);
@@ -857,23 +880,28 @@ const tactical=(()=>{
      g.restore()
    }
    if(!lost){
-     if(cue===17)ray(point(second),target,yellow,t*3);
-     if(cue===18&&t>1||cue===19&&t<.12)ray(target,point(second),danger,cue===18?(t-1)*3:1);
-     if(cue===20&&t<2)ray(point(seven),target,yellow,t*3);
+     for(const {p,mode,progress} of alive){
+       if(mode==='fire')ray(point(p),target,yellow,progress);
+       if(mode==='return')ray(target,point(p),danger,progress)
+     }
      if(cue===30){
        const crossing=mix(point(gun),target,.65);
        ray(point(gun),crossing,mint,t*3);ray(target,crossing,danger,t*3);burst(crossing,t-.33)
      }
-     if(cue===35)ray(target,point(t<1.1?seven:gun),danger,t<1.1?t*2:(t-1.1)*3);
+     if(cue===35)ray(target,point(gun),danger,t*2);
      if(cue===67||cue===60&&t>5.4)ray(target,point(gun),danger);
      if(cue===71)ray(point(gun),target,mint,t/.65);
    }
    if(lost)burst(target,t-.65);
-   for(const {p,name,color} of alive){
+   for(const {p,n,color} of alive){
      const [x,y]=point(p);
      g.fillStyle=color;g.shadowColor=color;g.shadowBlur=8;
      g.beginPath();g.arc(x,y,attack?5:2.2,0,2*Math.PI);g.fill();g.shadowBlur=0;
-     if(attack&&name)tag([x,y+18],name,color,w>440?14:10)
+     if(attack)tag([x,y+(p[1]>600?-16:16)],label(n)+(p===gun?' 二子山':''),color,w>440?14:10)
+     else {
+       g.font='bold 10px monospace';g.textAlign='center';g.textBaseline='middle';
+       g.lineWidth=2;g.strokeStyle='#00120c';g.strokeText(n,x,y-7);g.fillText(n,x,y-7)
+     }
    }
    const [hx,hy]=point(hq);
    g.strokeStyle=mint;g.strokeRect(hx-5,hy-5,10,10);tag([hx,hy+16],'本部',mint,attack?12:9);
@@ -884,7 +912,9 @@ const tactical=(()=>{
    }
    if(attack&&!lost){tag([48,15],'黄  迎撃範囲',yellow,11);tag([136,15],'赤  被弾',danger,11)}
    const id=Object.keys(reports).filter(n=>n<=cue).pop();
-   tag([w*.5,h-(attack?19:9)],lost?'敵反応消失':cue===35&&t>=1.1?'第７砲台 消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,attack&&w>245?16:w<145?9:11)
+   const active=alive.filter(a=>a.mode==='fire'||a.mode==='hit');
+   const report=active.map(a=>label(a.n)+(a.mode==='hit'?' 被弾':' 攻撃')).join('　');
+   tag([w*.5,h-(attack?19:9)],lost?'敵反応消失':report?report:cue===20&&t>=4.13?'第7 消失':cue===60&&t>5.4?reports[67]:reports[id],lost?mint:([19,34,35,57,67].includes(+id)||cue===60&&t>5.4)?red:amber,attack&&w>245?16:w<145?9:11)
  }
  requestAnimationFrame(render);
  return {enter(i){if(i===0){auto=dismissed=false;enlarge(manual)}previous=i?cue:0;cue=i;start=performance.now();}}
