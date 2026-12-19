@@ -193,7 +193,7 @@ body:has(.cue.night.live) #subtitle{top:6vh;bottom:auto}
 #impact small{display:block;font:bold 2.4vmin monospace;letter-spacing:.09em}
 #tactical{transition:width .38s ease,height .38s ease,right .38s ease,bottom .38s ease,box-shadow .3s}
 #tactical.attack{z-index:4;right:5%;bottom:10%;width:90%;height:80%;border-color:#ff6844;box-shadow:0 0 0 3px #250600,0 0 22px #ff421b80,0 0 0 100vmax #060202ab}
-@media(prefers-reduced-motion:reduce){#tactical{transition:none}}.busView #tactical:not(.attack){width:min(22cqw,175px);height:min(20cqh,100px)}
+@media(prefers-reduced-motion:reduce){#tactical{transition:none}}
 .noCaptions #subtitle,.noCaptions #log .dialogue{display:none!important}
 #tactical{pointer-events:auto;cursor:zoom-in;touch-action:manipulation}
 #tactical.attack{cursor:zoom-out}
@@ -598,12 +598,10 @@ $('snd').onclick=()=>{SFX.unlock();SFX.toggle();sndLabel();};sndLabel();
 
 // Dialogue-driven interludes. All offsets are measured on the recorded track.
 // Fictional relief map. Cache terrain separately from live tracks.
-// Dedicated orbit for the second-stage substation bus.
+// Keep the national grid in view through both connection steps.
 const connectionView=(()=>{
- const bus=new THREE.Group(),feeders=[],first=[],reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
- scene.add(bus);bus.visible=false;
+ const first=[],reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  let stage=0,count=0,zoom=0;
- const material=(color,opacity=1)=>new THREE.MeshBasicMaterial({color,opacity,transparent:opacity<1,depthWrite:opacity===1});
  function part(parent,geometry,mat,x,y,z){
    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh
  }
@@ -615,36 +613,9 @@ const connectionView=(()=>{
    const lamp=glow(3.8,0xffca50,0);lamp.position.y=1.25;group.add(lamp);
    first.push({group,lamp,bank})
  }
- const floor=new THREE.GridHelper(40,32,0x99512b,0x532810);floor.position.y=-5;bus.add(floor);
- const names=['新御殿場','新信濃','新湯河原'];
- for(let i=0;i<3;i++){
-   const x=(i-1)*6,z=i===1?-2:0;
-   const live=material(0x6e341a),glass=material(0x91301b,.48);
-   const tower=new THREE.Group();tower.position.set(x,1.5,z);bus.add(tower);
-   part(tower,new THREE.CylinderGeometry(1.45,1.45,4,40),glass,0,2,0);
-   instrument(tower,1.45,4);
-   for(let k=1;k<6;k++)part(tower,new THREE.CylinderGeometry(1.33,1.33,.12,32),live,0,k*.66,0);
-   const label=tag(names[i]+'変電所','BUS 0'+(i+1)+'   /   POWER FEED',1.22,.5);
-   label.position.set(x,6.55,z);bus.add(label);
-   const arrows=[];
-   for(const sign of [-1,1]){
-     const end=x+sign*1.34;
-     const points=[V(x,1.5,z),V(x,.78,z),V(end,-.15,z+1.6),V(end,-2,z+1.6)];
-     for(let j=1;j<points.length;j++)part(bus,new THREE.TubeGeometry(new THREE.LineCurve3(points[j-1],points[j]),1,.065,8,false),live,0,0,0);
-     const arrow=tri(1.25);arrow.position.copy(points[2]);bus.add(arrow);arrows.push(arrow);
-     const tank=new THREE.Group();tank.position.set(end,-4.8,z+1.6);bus.add(tank);
-     part(tank,new THREE.CylinderGeometry(.92,.92,2.8,24),glass,0,1.4,0);
-     instrument(tank,.92,2.8);
-     const bead=glow(1.45,0xffefae,1);bus.add(bead);bead.userData.route=new THREE.CurvePath();
-     for(let j=1;j<points.length;j++)bead.userData.route.add(new THREE.LineCurve3(points[j-1],points[j]));
-     arrows.push(bead)
-   }
-   feeders.push({live,glass,arrows})
- }
  function enter(i){
-   stage=i>=12&&i<=13?2:i>=3&&i<=11?1:0;
+   stage=i>=3&&i<=13?1:0;
    if(i===12)count=0;
-   bus.visible=stage===2;canvas.parentElement.classList.toggle("busView",bus.visible);world.visible=!bus.visible
  }
  function sync(i,t){
    if(i!==13)return;
@@ -656,19 +627,6 @@ const connectionView=(()=>{
    for(const {group,lamp,bank} of first){
      group.visible=stage===1;lamp.material.opacity=bank.toCyl.state==='on'?.9:0
    }
-   if(stage!==2)return;
-   const a=reduced?0:Math.sin(now*.00052)*.26;
-   const d=Math.max(17,12/Math.tan(cam.fov*Math.PI/360)/cam.aspect,10.8/Math.tan(cam.fov*Math.PI/360));
-   cam.position.set(Math.sin(a)*d,4.1,Math.cos(a)*d);cam.lookAt(1.65,.45,0);
-   feeders.forEach(({live,glass,arrows},j)=>{
-     const on=j<count;
-     live.color.setHex(on?0xffd076:0x884020);glass.color.setHex(on?0xff5520:0x802114);
-     for(const obj of arrows){
-       const route=obj.userData.route;
-       if(route){obj.visible=on;obj.position.copy(route.getPoint(reduced?.55:now*.00094%1))}
-       else obj.material.color.setHex(on?0xffefbf:0x854421)
-     }
-   })
  }
  return {enter,sync,frame,get zoom(){return zoom}}
 })();
